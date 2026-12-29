@@ -92,7 +92,7 @@ function App() {
       const query = new URLSearchParams(window.location.search);
       if (query.has('error')) {
         showStatus('HubSpot authorization was cancelled. You can try again.', true);
-        window.history.replaceState(null, '', '/demo');
+        window.history.replaceState(null, '', '/');
       }
 
       try {
@@ -120,7 +120,7 @@ function App() {
             showStatus(
               `Import complete. ${result.contacts_synced} contacts imported.`,
             );
-            window.history.replaceState(null, '', '/demo');
+            window.history.replaceState(null, '', '/');
           }
         }
       } catch (initializeError) {
@@ -160,7 +160,7 @@ function App() {
   return (
     <main className="shell">
       <header className="topbar">
-        <a className="brand" href="/demo" aria-label="Attendee workspace demo">
+        <a className="brand" href="/" aria-label="Attendee workspace demo">
           <span className="brand-mark">E</span>
           <span>
             My<span className="brand-muted">Eventz</span>

@@ -2,6 +2,9 @@ from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+DEFAULT_FRONTEND_ORIGIN = "https://hubspot-integration-theta.vercel.app"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -13,6 +16,7 @@ class Settings(BaseSettings):
     hubspot_client_id: str
     hubspot_client_secret: SecretStr
     hubspot_redirect_uri: str
+    frontend_origin: str = DEFAULT_FRONTEND_ORIGIN
     hubspot_scopes: str = "oauth crm.objects.contacts.read crm.schemas.contacts.read"
     internal_api_key: SecretStr
     token_encryption_key: SecretStr

@@ -1,5 +1,6 @@
 import hmac
 import json
+import os
 import secrets
 import uuid
 from contextlib import asynccontextmanager
@@ -16,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.config import Settings
+from app.config import DEFAULT_FRONTEND_ORIGIN, Settings
 from app.crypto import (
     encrypt_token,
     hash_oauth_state,
@@ -29,6 +30,7 @@ from app.hubspot import API_BASE_URL, export_contacts, request_json
 DEMO_COOKIE_NAME = "hubspot_demo_session"
 DEMO_COOKIE_MAX_AGE = 60 * 60 * 24
 STATIC_DIR = FilePath(__file__).resolve().parent.parent / "static" / "dist"
+FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", DEFAULT_FRONTEND_ORIGIN).rstrip("/")
 
 
 @asynccontextmanager
@@ -61,7 +63,12 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="HubSpot contact integration", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=[
+        DEFAULT_FRONTEND_ORIGIN,
+        FRONTEND_ORIGIN,
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -100,13 +107,17 @@ def issue_demo_session(request: Request, response: Response, settings: Settings)
         tenant_id,
         settings.internal_api_key.get_secret_value(),
     )
+    secure_cookie = (
+        request.url.scheme == "https"
+        or settings.frontend_origin.startswith("https://")
+    )
     response.set_cookie(
         DEMO_COOKIE_NAME,
         cookie_value,
         max_age=DEMO_COOKIE_MAX_AGE,
         httponly=True,
-        secure=request.url.scheme == "https",
-        samesite="lax",
+        secure=secure_cookie,
+        samesite="none" if secure_cookie else "lax",
         path="/",
     )
     return tenant_id
@@ -285,7 +296,11 @@ async def oauth_callback(
 ) -> dict[str, str] | RedirectResponse:
     if error or not code or not state:
         if request.app.state.settings.demo_mode and demo_tenant_from_request(request):
-            return RedirectResponse("/demo?error=authorization_cancelled", status_code=303)
+            frontend_origin = request.app.state.settings.frontend_origin.rstrip("/")
+            return RedirectResponse(
+                f"{frontend_origin}/?error=authorization_cancelled",
+                status_code=303,
+            )
         raise HTTPException(
             status_code=400,
             detail="HubSpot authorization was declined or did not complete.",
@@ -380,7 +395,8 @@ async def oauth_callback(
         )
 
     if demo_tenant_from_request(request) == tenant_id:
-        return RedirectResponse("/demo?connected=1", status_code=303)
+        frontend_origin = settings.frontend_origin.rstrip("/")
+        return RedirectResponse(f"{frontend_origin}/?connected=1", status_code=303)
 
     return {
         "status": "connected",
