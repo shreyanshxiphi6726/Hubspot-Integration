@@ -50,7 +50,11 @@ async def lifespan(app: FastAPI):
     except (ValueError, TypeError) as error:
         raise RuntimeError("TOKEN_ENCRYPTION_KEY must be a valid Fernet key.") from error
 
-    pool = await asyncpg.create_pool(settings.database_url)
+    pool = await asyncpg.create_pool(
+        settings.database_url,
+        min_size=1,
+        max_size=settings.db_pool_max_size,
+    )
     app.state.settings = settings
     app.state.pool = pool
     try:
