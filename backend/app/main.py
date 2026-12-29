@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.config import DEFAULT_FRONTEND_ORIGIN, Settings
+from app.config import Settings
 from app.crypto import (
     encrypt_token,
     hash_oauth_state,
@@ -30,21 +30,12 @@ from app.hubspot import API_BASE_URL, export_contacts, request_json
 DEMO_COOKIE_NAME = "hubspot_demo_session"
 DEMO_COOKIE_MAX_AGE = 60 * 60 * 24
 STATIC_DIR = FilePath(__file__).resolve().parent.parent / "static" / "dist"
-FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", DEFAULT_FRONTEND_ORIGIN).rstrip("/")
+FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = Settings()
-    if (
-        settings.demo_mode
-        and settings.hubspot_redirect_uri != "http://localhost:8000/oauth/callback"
-    ):
-        raise RuntimeError(
-            "For the local demo, set HUBSPOT_REDIRECT_URI to "
-            "http://localhost:8000/oauth/callback. Port 3000 serves React; "
-            "FastAPI handles the OAuth callback on port 8000."
-        )
     try:
         Fernet(settings.token_encryption_key.get_secret_value().encode("ascii"))
     except (ValueError, TypeError) as error:
@@ -68,8 +59,7 @@ app = FastAPI(title="HubSpot contact integration", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        DEFAULT_FRONTEND_ORIGIN,
-        FRONTEND_ORIGIN,
+        *([FRONTEND_ORIGIN] if FRONTEND_ORIGIN else []),
         "http://localhost:3000",
         "http://127.0.0.1:3000",
     ],
